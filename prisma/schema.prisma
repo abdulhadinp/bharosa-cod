@@ -1,0 +1,158 @@
+// BharosaCOD Nepal — Prisma Schema
+// Database: PostgreSQL — Supabase (production) / local PostgreSQL (dev)
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Merchant {
+  id                  String   @id @default(cuid())
+  storeName           String
+  storeSlug           String   @unique
+  panNumber           String?  // 9-digit IRD PAN number
+  phone               String
+  email               String   @unique
+  passwordHash        String
+  planTier            String   @default("GROWTH") // STARTER (NPR 2500), GROWTH (NPR 5650), ENTERPRISE (NPR 12000)
+  smsCredits          Int      @default(250)
+  defaultTokenAmount  Int      @default(100)      // Default NPR 100 deposit
+  highValueThreshold  Int      @default(5000)     // Orders above NPR 5,000 require deposit or % advance
+  highValuePercent    Int      @default(10)       // 10-30% deposit for luxury/electronics
+  avgForwardFee       Int      @default(135)      // Avg forward courier cost in NPR
+  avgReturnPenalty    Int      @default(75)       // Avg reverse RTO penalty in NPR
+  avgAdSpendPerOrder  Int      @default(250)      // Avg CAC in NPR
+  avgPackagingCost    Int      @default(45)       // Avg packaging cost in NPR
+  eSewaProductCode    String?  // Merchant's eSewa merchant code
+  khaltiSecretKey     String?  // Khalti secret key (encrypted)
+  fonePayMerchantPan  String?  // FonePay merchant PAN
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  orders              Order[]
+  subscriptionInvoices SubscriptionInvoice[]
+  smsTopUps           SmsTopUp[]
+}
+
+model BuyerConsortiumProfile {
+  id                String   @id @default(cuid())
+  phone             String   @unique // Normalized 10-digit Nepali phone (e.g., 9841234567)
+  telecomOperator   String            // NTC, NCELL, SMART
+  totalOrders       Int      @default(0)
+  successfulOrders  Int      @default(0)
+  rtoRefusalCount   Int      @default(0)
+  isBlacklisted     Boolean  @default(false) // True if rtoRefusalCount >= 2
+  riskScore         Int      @default(0)     // 0 to 100
+  lastRtoReason     String?
+  rtoReports        RtoReport[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model RtoReport {
+  id                String   @id @default(cuid())
+  consortiumProfile BuyerConsortiumProfile @relation(fields: [buyerPhone], references: [phone])
+  buyerPhone        String
+  reportedByMerchantId String
+  orderNumber       String
+  rtoReason         String
+  photoProofUrl     String?
+  createdAt         DateTime @default(now())
+}
+
+model Order {
+  id                    String   @id @default(cuid())
+  orderNumber           String   @unique // e.g., ORD-2083-0001
+  bsDate                String            // Bikram Sambat date string e.g., "2083-07-22"
+  bsDateFormatted       String            // "2083 Kartik 22"
+  merchantId            String
+  merchant              Merchant @relation(fields: [merchantId], references: [id])
+
+  // Source Channel
+  channel               String   @default("FACEBOOK") // FACEBOOK, INSTAGRAM, TIKTOK, WHATSAPP, WEBSITE, MANUAL
+
+  // Buyer & Gate 1 Data
+  buyerName             String
+  buyerPhone            String   // 10-digit validated
+  telecomOperator       String            // NTC, NCELL, SMART
+  gate1Passed           Boolean  @default(false)
+  buyerRiskFlag         String   @default("CLEAN") // CLEAN, WATCHLIST, BLACKLISTED
+
+  // Gate 2: Hierarchical Nepal Address Data (NO ZIP CODE)
+  province              String            // e.g., "Bagmati"
+  district              String            // e.g., "Kathmandu"
+  municipality          String            // e.g., "Kathmandu Metropolitan City"
+  wardNumber            Int               // e.g., 10 (always 1–35)
+  toleChowk             String            // e.g., "Baneshwor, Thapa Gaun"
+  nearestLandmark       String            // e.g., "Opposite Everest Bank, near white temple"
+  landmarkConfidence    Int      @default(0) // 0-100 NLP confidence score
+  gate2Passed           Boolean  @default(false)
+
+  // Product & Financial Data (All amounts in NPR)
+  productTitle          String
+  productSku            String?
+  quantity              Int      @default(1)
+  totalAmountNpr        Int               // Total item + shipping price in NPR
+  requiredDepositNpr    Int      @default(100) // NPR 100 token or 100% if blacklisted
+  depositPaidNpr        Int      @default(0)
+  netCodCollectibleNpr  Int      @default(0)   // totalAmountNpr - depositPaidNpr
+
+  // Gate 3: Token Deposit Escrow Verification
+  paymentGateway        String?           // ESEWA, KHALTI, FONEPAY_QR, MANUAL_OVERRIDE
+  gatewayTransactionId  String?  @unique
+  gate3Passed           Boolean  @default(false)
+  depositVerifiedAt     DateTime?
+  depositExpiresAt      DateTime?         // Auto-cancel if not paid within 24 hrs
+
+  // Gate 4: Courier Routing & Exception Loop
+  assignedCourier       String?           // PATHAO, UPAYA, NCM, DASH, GAUBESI
+  courierTrackingId     String?
+  courierHubDestination String?
+  deliveryStatus        String   @default("PENDING_VERIFICATION")
+  // Statuses: PENDING_VERIFICATION | AWAITING_DEPOSIT | READY_TO_DISPATCH |
+  //           DISPATCHED | ATTEMPT_1_FAILED | RESCHEDULED | DELIVERED |
+  //           RTO_RETURNED | CANCELLED_FAKE
+  attemptCount          Int      @default(0)
+  rescheduleNote        String?
+  rescheduleWindowStart String?           // e.g., "2 PM – 5 PM"
+  rtoPhotoProofUrl      String?
+  reportedToConsortium  Boolean  @default(false)
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model SubscriptionInvoice {
+  id              String   @id @default(cuid())
+  merchant        Merchant @relation(fields: [merchantId], references: [id])
+  merchantId      String
+  planTier        String   // STARTER, GROWTH, ENTERPRISE
+  amountNpr       Int               // Plan base amount
+  vatNpr          Int               // 13% VAT
+  totalNpr        Int               // amountNpr + vatNpr
+  bsDate          String            // Invoice date in BS
+  bsDateFormatted String
+  dueDate         DateTime
+  paidAt          DateTime?
+  paymentGateway  String?
+  gatewayTransactionId String?
+  status          String   @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
+  createdAt       DateTime @default(now())
+}
+
+model SmsTopUp {
+  id              String   @id @default(cuid())
+  merchant        Merchant @relation(fields: [merchantId], references: [id])
+  merchantId      String
+  creditsAdded    Int               // Number of SMS credits added
+  amountNpr       Int               // Amount paid in NPR
+  paymentGateway  String
+  gatewayTransactionId String?
+  bsDate          String
+  createdAt       DateTime @default(now())
+}
