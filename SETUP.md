@@ -29,8 +29,20 @@ DIRECT_URL=postgresql://postgres.[ref]:[password]@aws-0-ap-south-1.pooler.supaba
 
 ---
 
-## Step 3: Push Database Schema to Supabase
+## Step 3: Setup Database Schema in Supabase
 
+You have **two easy ways** to set up the database in Supabase:
+
+### Method A: Supabase SQL Editor (Fastest — 1 Click, No Terminal)
+1. Open your project on [supabase.com](https://supabase.com).
+2. Go to **SQL Editor** (left sidebar) -> click **New Query**.
+3. Copy the entire contents of [`supabase/complete_setup.sql`](file:///Users/abdulhadi/Desktop/Projects/Nepal/Nepal_IT_Market/Anti_Project/bharosa-cod/supabase/complete_setup.sql).
+4. Paste into the SQL editor and click **Run** (green button).
+5. All 6 tables, indexes, relations, and seed data (merchant, demo orders, fraud blacklist) will be created immediately!
+
+*(Alternatively, you can run [`supabase/01_schema.sql`](file:///Users/abdulhadi/Desktop/Projects/Nepal/Nepal_IT_Market/Anti_Project/bharosa-cod/supabase/01_schema.sql) followed by [`supabase/02_seed.sql`](file:///Users/abdulhadi/Desktop/Projects/Nepal/Nepal_IT_Market/Anti_Project/bharosa-cod/supabase/02_seed.sql) if you prefer running schema and seed separately).*
+
+### Method B: Via Prisma CLI
 ```bash
 # In your project folder:
 cd bharosa-cod
