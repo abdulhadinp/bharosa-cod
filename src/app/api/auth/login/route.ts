@@ -10,7 +10,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
     }
 
-    const merchant = await prisma.merchant.findUnique({ where: { email: email.toLowerCase().trim() } });
+    const cleanEmail = email.toLowerCase().trim();
+    let merchant = await prisma.merchant.findUnique({ where: { email: cleanEmail } });
+
+    // Auto-bootstrap default merchant if DB is fresh and demo email is used
+    if (!merchant && cleanEmail === "owner@kathmanduurbangadgets.com.np") {
+      const merchantCount = await prisma.merchant.count();
+      if (merchantCount === 0) {
+        merchant = await prisma.merchant.create({
+          data: {
+            id: "cmw7om3cy0000jr1zuay0ch7r",
+            storeName: "Kathmandu Urban Wear & Gadgets",
+            storeSlug: "ktm-urban-gadgets",
+            panNumber: "609845123",
+            phone: "9841500100",
+            email: "owner@kathmanduurbangadgets.com.np",
+            passwordHash: await bcrypt.hash("BharosaCOD@2083!", 10),
+            planTier: "GROWTH",
+            smsCredits: 850,
+            defaultTokenAmount: 100,
+            highValueThreshold: 5000,
+            highValuePercent: 10,
+            avgForwardFee: 135,
+            avgReturnPenalty: 75,
+            avgAdSpendPerOrder: 250,
+            avgPackagingCost: 45,
+            eSewaProductCode: "EPAYTEST",
+          },
+        });
+      }
+    }
+
     if (!merchant) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
