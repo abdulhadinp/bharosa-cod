@@ -162,3 +162,4 @@ ALTER TABLE "RtoReport" ADD CONSTRAINT "RtoReport_buyerPhone_fkey" FOREIGN KEY (
 ALTER TABLE "Order" ADD CONSTRAINT "Order_merchantId_fkey" FOREIGN KEY ("merchantId") REFERENCES "Merchant"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "SubscriptionInvoice" ADD CONSTRAINT "SubscriptionInvoice_merchantId_fkey" FOREIGN KEY ("merchantId") REFERENCES "Merchant"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "SmsTopUp" ADD CONSTRAINT "SmsTopUp_merchantId_fkey" FOREIGN KEY ("merchantId") REFERENCES "Merchant"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+

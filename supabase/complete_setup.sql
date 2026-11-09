@@ -324,3 +324,4 @@ INSERT INTO "SubscriptionInvoice" (
     CURRENT_TIMESTAMP + INTERVAL '14 days',
     'PENDING'
 ) ON CONFLICT ("id") DO NOTHING;
+
